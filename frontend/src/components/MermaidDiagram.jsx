@@ -1,60 +1,75 @@
-import { useEffect, useRef, useState } from 'react'
-import mermaid from 'mermaid'
+import { useEffect, useMemo, useState } from 'react'
+import { renderMermaidSVG } from 'beautiful-mermaid'
 
-mermaid.initialize({
-    startOnLoad: false,
-    theme: 'dark',
-    themeVariables: {
-        primaryColor: '#6366f1',
-        primaryTextColor: '#fff',
-        primaryBorderColor: '#4f46e5',
-        lineColor: '#a5b4fc',
-        secondaryColor: '#7c3aed',
-        tertiaryColor: '#1e1b4b',
-    },
-    securityLevel: 'loose',
-})
+const DARK_THEME = {
+    bg: '#1c1c1c',
+    fg: '#f2f2f2',
+    accent: '#60a5fa',
+    line: '#8c8c8c',
+    muted: '#c7c7c7',
+    surface: '#262626',
+    border: '#525252',
+    transparent: true,
+}
+
+const LIGHT_THEME = {
+    bg: '#f5f5f5',
+    fg: '#171717',
+    accent: '#2563eb',
+    line: '#525252',
+    muted: '#404040',
+    surface: '#ffffff',
+    border: '#a3a3a3',
+    transparent: true,
+}
 
 function sanitizeMermaid(code) {
-    if (!code || typeof code !== 'string') return code
+    if (!code || typeof code !== 'string') return ''
     let c = code.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
-    // Strip any leftover ``` fences the backend may have missed
     c = c.replace(/^```(?:mermaid)?\s*\n?/, '').replace(/\n?```\s*$/, '')
-    // Remove markdown bold/italic inside labels
     c = c.replace(/\*\*([^*\n]+)\*\*/g, '$1')
     c = c.replace(/\*([^*\n]+)\*/g, '$1')
-    // Strip %% comments
     c = c.replace(/%%[^\n]*/g, '')
-    // Collapse 3+ blank lines
+    c = c.replace(/^[ \t]*(?:style|classDef|linkStyle|class)[ \t]+[^\n]*$/gm, '')
+    c = c.replace(/:::[A-Za-z0-9_-]+/g, '')
     c = c.replace(/\n{3,}/g, '\n\n')
     return c.trim()
 }
 
-export default function MermaidDiagram({ code }) {
-    const containerRef = useRef(null)
-    const [error, setError]       = useState(null)
-    const [showRaw, setShowRaw]   = useState(false)
-    const [copied, setCopied]     = useState(false)
+function useIsLightTheme() {
+    const [isLight, setIsLight] = useState(() =>
+        typeof document !== 'undefined' && document.documentElement.classList.contains('light')
+    )
 
     useEffect(() => {
-        setError(null)
-        setShowRaw(false)
-        if (!containerRef.current || !code) return
-
-        const clean = sanitizeMermaid(code)
-        if (!clean) return
-
-        containerRef.current.innerHTML = ''
-        const id = `mermaid-${Math.random().toString(36).substr(2, 9)}`
-
-        mermaid.render(id, clean).then(({ svg }) => {
-            if (containerRef.current) {
-                containerRef.current.innerHTML = svg
-            }
-        }).catch(() => {
-            setError(true)
+        if (typeof MutationObserver === 'undefined') return undefined
+        const root = document.documentElement
+        const observer = new MutationObserver(() => {
+            setIsLight(root.classList.contains('light'))
         })
-    }, [code])
+        observer.observe(root, { attributes: true, attributeFilter: ['class'] })
+        return () => observer.disconnect()
+    }, [])
+
+    return isLight
+}
+
+export default function MermaidDiagram({ code, fallback = null, inline = false }) {
+    const [rawForCode, setRawForCode] = useState(null)
+    const [copied, setCopied]         = useState(false)
+    const isLight                     = useIsLightTheme()
+    const showRaw                     = rawForCode === code
+
+    const { svg, error } = useMemo(() => {
+        const clean = sanitizeMermaid(code)
+        if (!clean) return { svg: '', error: true }
+        try {
+            const rendered = renderMermaidSVG(clean, isLight ? LIGHT_THEME : DARK_THEME)
+            return { svg: rendered, error: !rendered }
+        } catch {
+            return { svg: '', error: true }
+        }
+    }, [code, isLight])
 
     const handleCopy = () => {
         navigator.clipboard.writeText(code || '')
@@ -63,26 +78,28 @@ export default function MermaidDiagram({ code }) {
     }
 
     if (error) {
+        if (fallback !== null) return fallback
+
         return (
             <div className="space-y-3">
-                <div className="flex items-center justify-between px-4 py-3 rounded-lg bg-amber-500/10 border border-amber-500/25">
-                    <div className="flex items-center gap-2 text-amber-300 text-sm">
-                        <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                <div className="notice-warn text-sm" role="status">
+                    <div className="flex items-center gap-2">
+                        <svg className="w-4 h-4 flex-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.73 3z"/>
                         </svg>
-                        Diagram syntax error — the LLM generated invalid Mermaid code.
+                        <span>Diagram syntax error — the LLM generated invalid Mermaid code.</span>
                     </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                        <button onClick={() => setShowRaw(v => !v)} className="btn-ghost text-xs">
+                    <div className="flex items-center gap-2 flex-none">
+                        <button type="button" onClick={() => setRawForCode(showRaw ? null : code)} className="btn-secondary min-h-7 py-1 px-2.5 text-xs">
                             {showRaw ? 'Hide' : 'Show'} raw
                         </button>
-                        <button onClick={handleCopy} className="btn-ghost text-xs">
-                            {copied ? 'Copied!' : 'Copy'}
+                        <button type="button" onClick={handleCopy} className="btn-secondary min-h-7 py-1 px-2.5 text-xs">
+                            {copied ? 'Copied' : 'Copy'}
                         </button>
                     </div>
                 </div>
                 {showRaw && (
-                    <pre className="text-xs text-[var(--text-secondary)] bg-[var(--bg-overlay)] rounded-lg p-4 overflow-x-auto leading-relaxed">
+                    <pre className="text-xs font-mono text-[var(--text-secondary)] bg-[var(--bg-elevated)] border border-[var(--border-default)] rounded-[8px] p-4 overflow-x-auto leading-relaxed">
                         {code}
                     </pre>
                 )}
@@ -92,10 +109,12 @@ export default function MermaidDiagram({ code }) {
 
     return (
         <div
-            ref={containerRef}
-            className="bg-white/5 rounded-xl p-4 overflow-x-auto min-h-[200px] flex items-center justify-center"
-        >
-            <div className="animate-pulse text-white/40">Loading diagram...</div>
-        </div>
+            className={`mermaid-diagram rounded-[8px] p-4 overflow-x-auto [&>svg]:mx-auto [&>svg]:block ${
+                inline
+                    ? 'my-4 bg-[var(--bg-surface)] border border-[var(--border-default)]'
+                    : 'bg-[var(--bg-elevated)] border border-[var(--border-subtle)] min-h-[200px]'
+            }`}
+            dangerouslySetInnerHTML={{ __html: svg }}
+        />
     )
 }

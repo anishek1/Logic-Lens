@@ -26,7 +26,7 @@ import asyncio
 import logging
 import os
 from pathlib import PurePosixPath
-from typing import Dict, List
+from typing import Any, Dict, List
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +39,11 @@ _FASTEMBED_CACHE_DIR = os.getenv("FASTEMBED_CACHE_DIR") or None  # None → defa
 
 if _RAG_ENABLED:
     import chromadb
+    from chromadb.api.types import Documents, EmbeddingFunction, Embeddings
+else:
+    EmbeddingFunction = object  # type: ignore[assignment,misc]
+    Documents = List[str]  # type: ignore[misc]
+    Embeddings = List[List[float]]  # type: ignore[misc]
 
 _CHUNK_LINES = 60
 _CHUNK_OVERLAP = 10
@@ -77,7 +82,7 @@ def _get_client():
     return _client
 
 
-class _FastEmbedEmbedding:
+class _FastEmbedEmbedding(EmbeddingFunction):
     """ChromaDB-compatible embedding function wrapping fastembed."""
 
     def __init__(self, model_name: str):
@@ -89,12 +94,26 @@ class _FastEmbedEmbedding:
         self.model = TextEmbedding(**kwargs)
         self._name = model_name
 
-    def name(self) -> str:
-        return self._name
+    @staticmethod
+    def name() -> str:
+        return "fastembed"
 
-    def __call__(self, input):
+    def get_config(self) -> Dict[str, Any]:
+        return {"model_name": self._name}
+
+    @staticmethod
+    def build_from_config(config: Dict[str, Any]) -> "_FastEmbedEmbedding":
+        return _FastEmbedEmbedding(config["model_name"])
+
+    def default_space(self) -> str:
+        return "cosine"
+
+    def __call__(self, input: Documents) -> Embeddings:
         # fastembed.embed returns a generator of numpy arrays
         return [vec.tolist() for vec in self.model.embed(list(input))]
+
+    def embed_query(self, input: Documents) -> Embeddings:
+        return self.__call__(input)
 
 
 def _get_embed_fn():

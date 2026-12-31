@@ -1,8 +1,96 @@
+import { Component, lazy, Suspense, useMemo, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
-import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism'
-import { useState } from 'react'
+import hljs from 'highlight.js/lib/core'
+
+import bash from 'highlight.js/lib/languages/bash'
+import c from 'highlight.js/lib/languages/c'
+import cpp from 'highlight.js/lib/languages/cpp'
+import csharp from 'highlight.js/lib/languages/csharp'
+import css from 'highlight.js/lib/languages/css'
+import diff from 'highlight.js/lib/languages/diff'
+import dockerfile from 'highlight.js/lib/languages/dockerfile'
+import go from 'highlight.js/lib/languages/go'
+import ini from 'highlight.js/lib/languages/ini'
+import java from 'highlight.js/lib/languages/java'
+import javascript from 'highlight.js/lib/languages/javascript'
+import json from 'highlight.js/lib/languages/json'
+import markdown from 'highlight.js/lib/languages/markdown'
+import php from 'highlight.js/lib/languages/php'
+import plaintext from 'highlight.js/lib/languages/plaintext'
+import python from 'highlight.js/lib/languages/python'
+import ruby from 'highlight.js/lib/languages/ruby'
+import rust from 'highlight.js/lib/languages/rust'
+import shell from 'highlight.js/lib/languages/shell'
+import sql from 'highlight.js/lib/languages/sql'
+import typescript from 'highlight.js/lib/languages/typescript'
+import xml from 'highlight.js/lib/languages/xml'
+import yaml from 'highlight.js/lib/languages/yaml'
+
+hljs.registerLanguage('bash', bash)
+hljs.registerLanguage('c', c)
+hljs.registerLanguage('cpp', cpp)
+hljs.registerLanguage('csharp', csharp)
+hljs.registerLanguage('css', css)
+hljs.registerLanguage('diff', diff)
+hljs.registerLanguage('dockerfile', dockerfile)
+hljs.registerLanguage('go', go)
+hljs.registerLanguage('ini', ini)
+hljs.registerLanguage('java', java)
+hljs.registerLanguage('javascript', javascript)
+hljs.registerLanguage('json', json)
+hljs.registerLanguage('markdown', markdown)
+hljs.registerLanguage('php', php)
+hljs.registerLanguage('plaintext', plaintext)
+hljs.registerLanguage('python', python)
+hljs.registerLanguage('ruby', ruby)
+hljs.registerLanguage('rust', rust)
+hljs.registerLanguage('shell', shell)
+hljs.registerLanguage('sql', sql)
+hljs.registerLanguage('typescript', typescript)
+hljs.registerLanguage('xml', xml)
+hljs.registerLanguage('yaml', yaml)
+
+hljs.registerAliases(['sh', 'zsh'], { languageName: 'bash' })
+hljs.registerAliases(['h'], { languageName: 'c' })
+hljs.registerAliases(['cc', 'cxx'], { languageName: 'cpp' })
+hljs.registerAliases(['cs'], { languageName: 'csharp' })
+hljs.registerAliases(['toml'], { languageName: 'ini' })
+hljs.registerAliases(['js', 'jsx', 'mjs', 'cjs'], { languageName: 'javascript' })
+hljs.registerAliases(['md'], { languageName: 'markdown' })
+hljs.registerAliases(['py'], { languageName: 'python' })
+hljs.registerAliases(['rb'], { languageName: 'ruby' })
+hljs.registerAliases(['rs'], { languageName: 'rust' })
+hljs.registerAliases(['text', 'txt'], { languageName: 'plaintext' })
+hljs.registerAliases(['ts', 'tsx'], { languageName: 'typescript' })
+hljs.registerAliases(['html', 'svg'], { languageName: 'xml' })
+hljs.registerAliases(['yml'], { languageName: 'yaml' })
+
+const MermaidDiagram = lazy(() => import('./MermaidDiagram'))
+
+class DiagramErrorBoundary extends Component {
+    constructor(props) {
+        super(props)
+        this.state = { hasError: false }
+    }
+
+    static getDerivedStateFromError() {
+        return { hasError: true }
+    }
+
+    componentDidUpdate(prevProps) {
+        if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+            this.setState({ hasError: false })
+        }
+    }
+
+    render() {
+        if (this.state.hasError) {
+            return this.props.fallback
+        }
+        return this.props.children
+    }
+}
 
 function CopyButton({ text }) {
     const [copied, setCopied] = useState(false)
@@ -15,17 +103,52 @@ function CopyButton({ text }) {
 
     return (
         <button
+            type="button"
             onClick={handleCopy}
-            className="absolute top-2 right-2 px-2 py-1 text-xs bg-white/10 hover:bg-white/20 rounded text-white/70 transition-all"
+            className="px-2 py-1 text-xs bg-white/10 hover:bg-white/20 rounded-[6px] text-slate-200 transition-colors"
         >
-            {copied ? '✓ Copied!' : 'Copy'}
+            {copied ? 'Copied' : 'Copy'}
         </button>
+    )
+}
+
+function CodeBlock({ language, code }) {
+    const highlightedHtml = useMemo(() => {
+        if (!language) return null
+        const normalized = language.toLowerCase()
+        if (!hljs.getLanguage(normalized)) return null
+        try {
+            return hljs.highlight(code, { language: normalized, ignoreIllegals: true }).value
+        } catch {
+            return null
+        }
+    }, [code, language])
+
+    return (
+        <div className="relative my-4 rounded-[8px] overflow-hidden border border-[var(--border-default)] bg-[oklch(0.13_0_none)]">
+            <div className="flex items-center justify-between px-4 py-2 bg-[oklch(0.18_0_none)] border-b border-white/10">
+                <span className="text-xs text-slate-300 font-mono uppercase">
+                    {language || 'code'}
+                </span>
+                <CopyButton text={code} />
+            </div>
+            <pre className="code-block-pre p-4 overflow-x-auto text-[0.8125rem] leading-relaxed font-mono text-slate-200">
+                {highlightedHtml ? (
+                    <code
+                        className="hljs bg-transparent p-0"
+                        dangerouslySetInnerHTML={{ __html: highlightedHtml }}
+                    />
+                ) : (
+                    <code className="bg-transparent p-0 text-slate-200">{code}</code>
+                )}
+            </pre>
+        </div>
     )
 }
 
 export default function MarkdownRenderer({ content }) {
     if (!content) {
-        return <p className="text-white/50">No content available</p>
+        return <p className="text-[var(--text-muted)]">No content available</p>
     }
 
     return (
@@ -33,133 +156,126 @@ export default function MarkdownRenderer({ content }) {
             <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 components={{
-                    // Custom heading styles
                     h1: ({ children }) => (
-                        <h1 className="text-3xl font-bold text-white mb-6 pb-2 border-b border-white/10">
+                        <h1 className="text-3xl font-bold text-[var(--text-primary)] mb-6 pb-2 border-b border-[var(--border-subtle)]">
                             {children}
                         </h1>
                     ),
                     h2: ({ children }) => (
-                        <h2 className="text-2xl font-semibold text-white mt-8 mb-4">
+                        <h2 className="text-2xl font-semibold text-[var(--text-primary)] mt-8 mb-4">
                             {children}
                         </h2>
                     ),
                     h3: ({ children }) => (
-                        <h3 className="text-xl font-medium text-white mt-6 mb-3">
+                        <h3 className="text-xl font-medium text-[var(--text-primary)] mt-6 mb-3">
                             {children}
                         </h3>
                     ),
 
-                    // Paragraph
                     p: ({ children }) => (
-                        <p className="text-white/80 mb-4 leading-relaxed">
+                        <p className="text-[var(--text-secondary)] mb-4 leading-relaxed">
                             {children}
                         </p>
                     ),
 
-                    // Lists
                     ul: ({ children }) => (
-                        <ul className="list-disc list-inside text-white/80 mb-4 space-y-1">
+                        <ul className="list-disc list-inside text-[var(--text-secondary)] mb-4 space-y-1">
                             {children}
                         </ul>
                     ),
                     ol: ({ children }) => (
-                        <ol className="list-decimal list-inside text-white/80 mb-4 space-y-1">
+                        <ol className="list-decimal list-inside text-[var(--text-secondary)] mb-4 space-y-1">
                             {children}
                         </ol>
                     ),
                     li: ({ children }) => (
-                        <li className="text-white/80">{children}</li>
+                        <li className="text-[var(--text-secondary)]">{children}</li>
                     ),
 
-                    // Links
                     a: ({ href, children }) => (
                         <a
                             href={href}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-indigo-400 hover:text-indigo-300 underline transition-colors"
+                            className="text-[var(--cyan)] hover:opacity-80 underline transition-opacity"
                         >
                             {children}
                         </a>
                     ),
 
-                    // Inline code
-                    code: ({ inline, className, children, ...props }) => {
-                        const match = /language-(\w+)/.exec(className || '')
-                        const codeString = String(children).replace(/\n$/, '')
+                    pre: ({ children }) => <>{children}</>,
 
-                        if (!inline && match) {
-                            return (
-                                <div className="relative my-4 rounded-xl overflow-hidden">
-                                    <div className="flex items-center justify-between px-4 py-2 bg-slate-800 border-b border-white/10">
-                                        <span className="text-xs text-white/50 font-mono uppercase">{match[1]}</span>
-                                        <CopyButton text={codeString} />
-                                    </div>
-                                    <SyntaxHighlighter
-                                        style={oneDark}
-                                        language={match[1]}
-                                        PreTag="div"
-                                        customStyle={{
-                                            margin: 0,
-                                            borderRadius: 0,
-                                            padding: '1rem',
-                                        }}
-                                        {...props}
-                                    >
-                                        {codeString}
-                                    </SyntaxHighlighter>
-                                </div>
-                            )
+                    code: ({ className, children, ...props }) => {
+                        const match = /language-([\w-]+)/.exec(className || '')
+                        const raw = String(children ?? '')
+                        const isBlock = Boolean(match) || raw.includes('\n')
+                        const codeString = raw.replace(/\n$/, '')
+
+                        if (isBlock) {
+                            const lang = match?.[1]?.toLowerCase() || ''
+                            if (lang === 'mermaid') {
+                                const codeFallback = <CodeBlock language="mermaid" code={codeString} />
+                                return (
+                                    <DiagramErrorBoundary resetKey={codeString} fallback={codeFallback}>
+                                        <Suspense fallback={codeFallback}>
+                                            <MermaidDiagram
+                                                code={codeString}
+                                                inline
+                                                fallback={codeFallback}
+                                            />
+                                        </Suspense>
+                                    </DiagramErrorBoundary>
+                                )
+                            }
+
+                            return <CodeBlock language={lang} code={codeString} />
                         }
 
                         return (
-                            <code className="px-1.5 py-0.5 bg-white/10 text-pink-400 rounded text-sm font-mono" {...props}>
+                            <code
+                                className="px-1.5 py-0.5 bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] rounded-[6px] text-[0.8125rem] font-mono"
+                                {...props}
+                            >
                                 {children}
                             </code>
                         )
                     },
 
-                    // Blockquote
                     blockquote: ({ children }) => (
-                        <blockquote className="border-l-4 border-indigo-500 pl-4 py-2 my-4 bg-white/5 rounded-r-lg italic text-white/70">
+                        <blockquote className="border-s-3 border-[var(--accent-text)] ps-4 py-2 my-4 bg-[var(--bg-elevated)] rounded-e-[6px] text-[var(--text-secondary)]">
                             {children}
                         </blockquote>
                     ),
 
-                    // Table
                     table: ({ children }) => (
                         <div className="overflow-x-auto my-4">
-                            <table className="w-full border-collapse border border-white/10 rounded-lg overflow-hidden">
+                            <table className="w-full border-collapse border border-[var(--border-default)] rounded-[6px] overflow-hidden">
                                 {children}
                             </table>
                         </div>
                     ),
                     thead: ({ children }) => (
-                        <thead className="bg-white/10">{children}</thead>
+                        <thead className="bg-[var(--bg-overlay)]">{children}</thead>
                     ),
                     th: ({ children }) => (
-                        <th className="px-4 py-2 text-left text-white font-medium border border-white/10">
+                        <th className="px-4 py-2 text-left text-[var(--text-primary)] font-medium border border-[var(--border-subtle)]">
                             {children}
                         </th>
                     ),
                     td: ({ children }) => (
-                        <td className="px-4 py-2 text-white/70 border border-white/10">
+                        <td className="px-4 py-2 text-[var(--text-secondary)] border border-[var(--border-subtle)]">
                             {children}
                         </td>
                     ),
 
-                    // Horizontal rule
-                    hr: () => <hr className="border-white/10 my-8" />,
+                    hr: () => <hr className="border-[var(--border-subtle)] my-8" />,
 
-                    // Strong/Bold
                     strong: ({ children }) => (
-                        <strong className="font-semibold text-white">{children}</strong>
+                        <strong className="font-semibold text-[var(--text-primary)]">{children}</strong>
                     ),
 
-                    // Emphasis/Italic
                     em: ({ children }) => (
-                        <em className="italic text-white/90">{children}</em>
+                        <em className="italic text-[var(--text-primary)]">{children}</em>
                     ),
                 }}
             >

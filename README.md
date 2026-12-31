@@ -143,14 +143,14 @@ cd Logic-Lens
 
 ### 2. Backend
 
+Requires [uv](https://docs.astral.sh/uv/).
+
 ```bash
 cd backend
 
-python -m venv venv
-.\venv\Scripts\activate      # Windows
-# source venv/bin/activate   # Mac / Linux
-
-pip install -r requirements.txt
+uv sync
+.\.venv\Scripts\activate      # Windows
+# source .venv/bin/activate   # Mac / Linux
 ```
 
 Copy the env template and add your key:
@@ -275,7 +275,9 @@ Logic_Lens/
 │   │   │   └── diagram_service.py   # Template-based Mermaid fallback
 │   │   └── models/
 │   │       └── schemas.py           # Pydantic request / response models
-│   ├── requirements.txt
+│   ├── pyproject.toml
+│   ├── uv.lock
+│   ├── .python-version
 │   ├── .env                         # ← create from .env.example (gitignored)
 │   └── .env.example
 │

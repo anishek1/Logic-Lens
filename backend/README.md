@@ -6,13 +6,17 @@ FastAPI-based backend for code analysis and documentation generation.
 
 ```bash
 cd backend
-pip install -r requirements.txt
+uv sync
 ```
 
 ## Run
 
 ```bash
-uvicorn app.main:app --reload
+# Activate the virtual environment first
+.\.venv\Scripts\activate      # Windows
+# source .venv/bin/activate   # Mac / Linux
+
+python -m uvicorn app.main:app --reload --port 8000
 ```
 
 ## API Endpoints

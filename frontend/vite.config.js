@@ -11,13 +11,11 @@ export default defineConfig({
     }
   },
   build: {
-    chunkSizeWarningLimit: 1000,
+    chunkSizeWarningLimit: 500,
     rollupOptions: {
       output: {
         manualChunks: {
-          'vendor-react':    ['react', 'react-dom'],
-          'vendor-markdown': ['react-markdown', 'remark-gfm', 'react-syntax-highlighter'],
-          'vendor-mermaid':  ['mermaid'],
+          'vendor-react': ['react', 'react-dom'],
         }
       }
     }
