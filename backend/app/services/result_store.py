@@ -7,13 +7,16 @@ surviving server restarts and enabling shareable links.
 """
 import json
 import logging
+import os
 import re
 from pathlib import Path
 from typing import Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
-_RESULTS_DIR = Path(__file__).parent.parent.parent / "data" / "results"
+_RESULTS_DIR = Path(
+    os.getenv("RESULTS_DIR") or (Path(__file__).parent.parent.parent / "data" / "results")
+)
 
 
 def _dir() -> Path:

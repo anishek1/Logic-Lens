@@ -54,6 +54,16 @@ def _fix_mermaid(diagram: str) -> str:
     # Strip %% comments — some Mermaid versions choke on them mid-diagram
     diagram = re.sub(r'%%[^\n]*', '', diagram)
 
+    # Strip custom style / classDef / linkStyle / class directives and :::className
+    # suffixes so pastel fills never clash with dark/light theme text contrast.
+    diagram = re.sub(
+        r'^[ \t]*(?:style|classDef|linkStyle|class)[ \t]+[^\n]*$',
+        '',
+        diagram,
+        flags=re.MULTILINE,
+    )
+    diagram = re.sub(r':::[A-Za-z0-9_-]+', '', diagram)
+
     # Remove markdown bold/italic formatting LLMs sometimes add inside labels
     diagram = re.sub(r'\*\*([^*\n]+)\*\*', r'\1', diagram)
     diagram = re.sub(r'\*([^*\n]+)\*', r'\1', diagram)
@@ -87,7 +97,7 @@ class LLMService:
         self.groq_api_key = os.getenv("GROQ_API_KEY")
         self.groq_model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
         self.nim_api_key = os.getenv("NIM_API_KEY")
-        self.nim_model = os.getenv("NIM_MODEL", "nvidia/nemotron-3-nano-30b-a3b")
+        self.nim_model = os.getenv("NIM_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b")
 
         if self.provider == "nim" and not self.nim_api_key:
             logger.warning("NIM_API_KEY not found. Falling back to Groq.")
@@ -320,7 +330,7 @@ Return ONLY valid JSON."""
 A bulleted list of 6-10 concrete features. Each bullet is one sentence naming the capability and the component that delivers it.
 
 ## Architecture
-300+ words with at least one subsection. Describe layering, request flow, data flow. Use file paths as evidence. Where appropriate, include a small ASCII diagram or a Mermaid block inside a ```mermaid fence.
+300+ words with at least one subsection. Describe layering, request flow, data flow. Use file paths as evidence. Where appropriate, include a small ASCII diagram or a Mermaid block inside a ```mermaid fence (never add `style`, `classDef`, `linkStyle`, or `:::` color directives inside Mermaid blocks so dark/light contrast remains legible).
 
 ## Getting Started
 Full setup instructions. Show the actual commands (not placeholders). Cover prerequisites, installation, env configuration, and how to run dev servers for every service in the project.
@@ -384,6 +394,7 @@ Be specific, cite file paths, and avoid marketing fluff. Output pure Markdown �
         "         end\n"
         "         E -->|calls| S1\n"
         "- Every `subgraph Name` MUST have a matching `end` on its own line.\n"
+        "- NEVER use `style`, `classDef`, `linkStyle`, or `:::` color directives (custom fills break dark/light theme contrast).\n"
         "- NO %% comments, NO markdown bold (**text**), NO backtick identifiers.\n"
         "Return ONLY the raw Mermaid code — no ```mermaid fences, no explanation, no preamble."
     )
@@ -506,7 +517,10 @@ If the project is not strongly class-oriented (e.g. a functional frontend), prod
         parts = [
             "You are an expert code assistant. "
             "Answer questions about the codebase clearly and concisely. "
-            "When referencing code, cite the file path."
+            "When referencing code, cite the file path. "
+            "If you include a Mermaid diagram in a ```mermaid fence, never use "
+            "`style`, `classDef`, `linkStyle`, or `:::` color/fill directives "
+            "(custom fills break dark/light text contrast), and avoid `&`, `;`, `<`, `>`, or quotes inside node labels."
         ]
 
         if retrieved_chunks:
@@ -592,13 +606,15 @@ If the project is not strongly class-oriented (e.g. a functional frontend), prod
         )
 
         # Thinking disabled for analysis — structured JSON calls don't need deep reasoning
-        # and the reasoning model adds 60-90s per call making analysis unbearably slow
+        # and reasoning models burn tokens/time on reasoning_content before answering
         kwargs: Dict = {
             "model": self.nim_model,
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0.3,
             "max_tokens": 4096,
         }
+        if "nemotron" in self.nim_model.lower():
+            kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
 

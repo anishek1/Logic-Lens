@@ -1,11 +1,11 @@
 import { useEffect, useState, useRef } from 'react'
 
 const STEPS = [
-    { id: 'clone',   label: 'Cloning Repository',   sub: 'Fetching source from GitHub',         pct: 10  },
-    { id: 'index',   label: 'Building Vector Index', sub: 'Embedding code chunks for RAG',      pct: 25  },
-    { id: 'analyze', label: 'AI Analysis',           sub: 'Understanding architecture & stack', pct: 30  },
-    { id: 'docs',    label: 'Generating Docs',       sub: 'Writing Markdown documentation',     pct: 70  },
-    { id: 'diagram', label: 'Creating Diagrams',     sub: 'Rendering Mermaid architecture',     pct: 90  },
+    { id: 'clone',   label: 'Cloning Repository',    sub: 'Fetching source from GitHub',         pct: 10 },
+    { id: 'index',   label: 'Building Vector Index', sub: 'Embedding code chunks for RAG',       pct: 25 },
+    { id: 'analyze', label: 'AI Analysis',           sub: 'Inspecting architecture and stack',   pct: 30 },
+    { id: 'docs',    label: 'Generating Docs',       sub: 'Writing Markdown documentation',      pct: 70 },
+    { id: 'diagram', label: 'Creating Diagrams',     sub: 'Building architecture diagrams',      pct: 90 },
 ]
 
 function stepFromProgress(p) {
@@ -16,9 +16,9 @@ function stepFromProgress(p) {
 }
 
 export default function LoadingProgress({ jobId, onComplete, onError }) {
-    const [progress, setProgress]   = useState(0)
-    const [stepIdx,  setStepIdx]    = useState(0)
-    const [status,   setStatus]     = useState('connecting')
+    const [progress, setProgress] = useState(0)
+    const [stepIdx,  setStepIdx]  = useState(0)
+    const [status,   setStatus]   = useState('connecting')
 
     const onCompleteRef = useRef(onComplete)
     const onErrorRef    = useRef(onError)
@@ -62,97 +62,95 @@ export default function LoadingProgress({ jobId, onComplete, onError }) {
     const currentStep = STEPS[stepIdx]
 
     return (
-        <div className="card neon-border animate-fade-in max-w-lg mx-auto">
-            {/* Top: animated icon */}
-            <div className="text-center mb-7">
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[var(--cyan-dim)] neon-border animate-pulse-glow mb-4">
-                    <svg className="w-7 h-7 text-[var(--cyan)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.6">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/>
-                    </svg>
+        <section className="surface-card max-w-xl space-y-6" aria-live="polite">
+            <div className="flex items-start justify-between gap-4">
+                <div>
+                    <h2 className="text-lg font-semibold text-[var(--text-primary)]">Analyzing repository</h2>
+                    <p className="text-sm text-[var(--text-secondary)] mt-1">
+                        {currentStep?.sub ?? 'Starting…'}
+                    </p>
                 </div>
-                <h2 className="text-lg font-bold text-[var(--text-primary)]">Analyzing Repository</h2>
-                <p className="text-sm text-[var(--text-muted)] mt-1 font-mono">
-                    {currentStep?.sub ?? 'Starting…'}
-                </p>
+                <span className="font-mono text-sm font-semibold text-[var(--accent-text)] tabular">
+                    {progress}%
+                </span>
             </div>
 
             {/* Progress bar */}
-            <div className="mb-6">
-                <div className="flex justify-between mb-1.5">
-                    <span className="text-xs font-mono text-[var(--text-muted)]">{currentStep?.label}</span>
-                    <span className="text-xs font-mono text-[var(--cyan)]">{progress}%</span>
+            <div className="space-y-2">
+                <div className="flex justify-between text-xs text-[var(--text-muted)]">
+                    <span>{currentStep?.label}</span>
+                    <span className="tabular">{stepIdx + 1} / {STEPS.length}</span>
                 </div>
-                <div className="h-1.5 rounded-full bg-[var(--bg-overlay)] overflow-hidden">
+                <div className="h-2 rounded-[4px] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] overflow-hidden">
                     <div
-                        className="h-full rounded-full transition-all duration-500 ease-out"
-                        style={{
-                            width: `${progress}%`,
-                            background: 'linear-gradient(90deg, #00d4ff, #7c3aed)',
-                            boxShadow: '0 0 8px rgba(0,212,255,0.6)',
-                        }}
+                        className="h-full bg-[var(--accent-solid)] transition-[width] duration-300 ease-out"
+                        style={{ width: `${progress}%` }}
                     />
                 </div>
             </div>
 
             {/* Step list */}
-            <div className="space-y-2">
+            <ol className="space-y-2">
                 {STEPS.map((step, i) => {
                     const done    = i < stepIdx
                     const current = i === stepIdx
                     return (
-                        <div
+                        <li
                             key={step.id}
-                            className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-300 ${
-                                current ? 'bg-[var(--cyan-dim)] neon-border' :
-                                done    ? 'bg-[rgba(16,185,129,0.06)]'       : 'opacity-35'
+                            className={`flex items-center gap-3 px-3 py-2.5 rounded-[6px] border ${
+                                current
+                                    ? 'bg-[var(--accent-tint)] border-[var(--accent-border)]'
+                                    : done
+                                        ? 'bg-[var(--bg-elevated)] border-[var(--border-subtle)]'
+                                        : 'bg-transparent border-transparent'
                             }`}
                         >
-                            {/* Icon */}
-                            <div className={`flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center ${
-                                done    ? 'bg-emerald-500/20 text-emerald-400' :
-                                current ? 'bg-[var(--cyan-dim)] text-[var(--cyan)]' :
-                                          'bg-[var(--bg-overlay)] text-[var(--text-muted)]'
-                            }`}>
+                            <div
+                                className={`flex-none w-5 h-5 rounded-[4px] flex items-center justify-center border ${
+                                    done
+                                        ? 'bg-[var(--status-ok-bg)] border-[var(--status-ok)] text-[var(--status-ok)]'
+                                        : current
+                                            ? 'bg-[var(--bg-surface)] border-[var(--accent-text)] text-[var(--accent-text)]'
+                                            : 'bg-[var(--bg-elevated)] border-[var(--border-default)] text-[var(--text-muted)]'
+                                }`}
+                            >
                                 {done ? (
                                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7"/>
                                     </svg>
-                                ) : current ? (
-                                    <span className="w-2 h-2 rounded-full bg-[var(--cyan)] animate-pulse block"/>
                                 ) : (
-                                    <span className="w-1.5 h-1.5 rounded-full bg-current block"/>
+                                    <span className="font-mono text-[0.7rem] font-semibold tabular">{i + 1}</span>
                                 )}
                             </div>
 
                             <span className={`text-sm font-medium ${
-                                done    ? 'text-emerald-400' :
-                                current ? 'text-[var(--cyan)]' :
+                                done    ? 'text-[var(--text-primary)]' :
+                                current ? 'text-[var(--text-primary)]' :
                                           'text-[var(--text-muted)]'
                             }`}>
                                 {step.label}
                             </span>
 
                             {current && (
-                                <div className="ml-auto flex gap-1">
-                                    {[0,80,160].map(d => (
-                                        <span
-                                            key={d}
-                                            className="w-1 h-1 rounded-full bg-[var(--cyan)] animate-bounce"
-                                            style={{ animationDelay: `${d}ms` }}
-                                        />
-                                    ))}
-                                </div>
+                                <span className="ms-auto text-xs text-[var(--accent-text)] font-medium">
+                                    Running
+                                </span>
                             )}
-                        </div>
+                            {done && (
+                                <span className="ms-auto text-xs text-[var(--status-ok)]">
+                                    Done
+                                </span>
+                            )}
+                        </li>
                     )
                 })}
-            </div>
+            </ol>
 
             {status === 'error' && (
-                <div className="mt-5 px-4 py-3 rounded-lg bg-red-500/10 border border-red-500/25 text-red-400 text-sm text-center">
+                <div className="notice-err text-sm" role="alert">
                     Connection lost — please refresh and try again.
                 </div>
             )}
-        </div>
+        </section>
     )
 }
