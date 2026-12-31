@@ -54,14 +54,23 @@ def _fix_mermaid(diagram: str) -> str:
     # Strip %% comments — some Mermaid versions choke on them mid-diagram
     diagram = re.sub(r'%%[^\n]*', '', diagram)
 
-    # Strip custom style / classDef / linkStyle / class directives and :::className
+    # Strip custom style / classDef / linkStyle directives and :::className
     # suffixes so pastel fills never clash with dark/light theme text contrast.
     diagram = re.sub(
-        r'^[ \t]*(?:style|classDef|linkStyle|class)[ \t]+[^\n]*$',
+        r'^[ \t]*(?:style|classDef|linkStyle)[ \t]+[^\n]*$',
         '',
         diagram,
         flags=re.MULTILINE,
     )
+    # Only flowcharts/graphs use `class <nodes> <className>` for styling;
+    # in classDiagram, `class <Name>` is a class declaration.
+    if re.match(r'^\s*(?:flowchart|graph)\b', diagram, re.IGNORECASE):
+        diagram = re.sub(
+            r'^[ \t]*class[ \t]+[^\n]*$',
+            '',
+            diagram,
+            flags=re.MULTILINE,
+        )
     diagram = re.sub(r':::[A-Za-z0-9_-]+', '', diagram)
 
     # Remove markdown bold/italic formatting LLMs sometimes add inside labels

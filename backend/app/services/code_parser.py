@@ -4,6 +4,7 @@ Code Parser Service - Clone repos and parse source code files
 import os
 import re
 import logging
+import tempfile
 from pathlib import Path
 from typing import Any, Dict
 from git import Repo
@@ -49,9 +50,19 @@ class CodeParser:
     
     def __init__(self, repos_dir: str = None):
         if repos_dir is None:
-            repos_dir = os.getenv("REPOS_DIR", "../cloned_repos")
-        self.repos_dir = Path(repos_dir).resolve()
-        self.repos_dir.mkdir(parents=True, exist_ok=True)
+            repos_dir = os.getenv("REPOS_DIR") or "../cloned_repos"
+        candidate = Path(repos_dir).resolve()
+        # Avoid writing to filesystem root (e.g. "../cloned_repos" when CWD is "/app")
+        if candidate.parent == Path(candidate.anchor):
+            candidate = Path(tempfile.gettempdir()) / "cloned_repos"
+        try:
+            candidate.mkdir(parents=True, exist_ok=True)
+            self.repos_dir = candidate
+        except OSError as exc:
+            fallback = (Path(tempfile.gettempdir()) / "cloned_repos").resolve()
+            logger.warning("Cannot use repos_dir %s (%s); falling back to %s", candidate, exc, fallback)
+            fallback.mkdir(parents=True, exist_ok=True)
+            self.repos_dir = fallback
 
     async def clone_and_parse(self, repo_url: str) -> Dict[str, Any]:
         """Clone a repository and parse its code files"""
