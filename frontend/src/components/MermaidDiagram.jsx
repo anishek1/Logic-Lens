@@ -30,7 +30,10 @@ function sanitizeMermaid(code) {
     c = c.replace(/\*\*([^*\n]+)\*\*/g, '$1')
     c = c.replace(/\*([^*\n]+)\*/g, '$1')
     c = c.replace(/%%[^\n]*/g, '')
-    c = c.replace(/^[ \t]*(?:style|classDef|linkStyle|class)[ \t]+[^\n]*$/gm, '')
+    c = c.replace(/^[ \t]*(?:style|classDef|linkStyle)[ \t]+[^\n]*$/gm, '')
+    if (/^\s*(?:flowchart|graph)\b/i.test(c)) {
+        c = c.replace(/^[ \t]*class[ \t]+[^\n]*$/gm, '')
+    }
     c = c.replace(/:::[A-Za-z0-9_-]+/g, '')
     c = c.replace(/\n{3,}/g, '\n\n')
     return c.trim()
